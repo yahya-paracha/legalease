@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+flutter_app
+docker
+database
+Knowledgebase
+public/uploads

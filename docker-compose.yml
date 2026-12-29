@@ -1,0 +1,72 @@
+services:
+  postgres:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    container_name: legalease-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-legalease}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-legalease_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-legalease}
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - legalease_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-legalease} -d ${POSTGRES_DB:-legalease}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - legalease-net
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    container_name: legalease-web
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-legalease}:${POSTGRES_PASSWORD:-legalease_dev_password}@postgres:5432/${POSTGRES_DB:-legalease}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-legalease-local-jwt-secret-change-in-production}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://legaleasehelp.cloud}
+      LIVEKIT_URL: ${LIVEKIT_URL:-wss://livekit.legaleasehelp.cloud}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    networks:
+      - legalease-net
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: legalease-pgadmin
+    restart: unless-stopped
+    profiles: ["tools"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@legalease.pk}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-Admin@123456}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - legalease_pgadmin:/var/lib/pgadmin
+    networks:
+      - legalease-net
+
+volumes:
+  legalease_pgdata:
+  legalease_pgadmin:
+
+networks:
+  legalease-net:
+    driver: bridge

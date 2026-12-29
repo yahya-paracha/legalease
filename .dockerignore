@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+flutter_app
+Knowledgebase
+public/downloads
+*.log
+README.md
+rag.md
